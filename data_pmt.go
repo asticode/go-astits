@@ -247,11 +247,9 @@ func (t StreamType) ToPESStreamID() uint8 {
 		return 0xe0
 	case StreamTypeDIRACVideo:
 		return 0xfd
-	case StreamTypeMPEG2Audio, StreamTypeAACAudio, StreamTypeAACLATMAudio:
+	case StreamTypeMPEG1Audio, StreamTypeMPEG2Audio, StreamTypeAACAudio, StreamTypeAACLATMAudio:
 		return 0xc0
-	case StreamTypeAC3Audio, StreamTypeEAC3Audio: // m2ts_mode???
-		return 0xfd
-	case StreamTypePrivateSection, StreamTypePrivateData, StreamTypeMetadata:
+	case StreamTypePrivateSection, StreamTypeMetadata:
 		return 0xfc
 	default:
 		return 0xbd
