@@ -303,7 +303,7 @@ var pesTestCases = []pesTestCase{
 			w.Write(dsmTrickModeSlowBytes())     // DSM trick mode
 			w.Write("11111111")                  // Additional copy info
 			if withCRC {
-				w.Write(uint16(4)) // CRC
+				w.Write(uint16(0x1234)) // CRC
 			}
 			// Extension starts here
 			w.Write("1")                        // Private data flag
@@ -334,7 +334,7 @@ var pesTestCases = []pesTestCase{
 			Header: &PESHeader{
 				OptionalHeader: &PESOptionalHeader{
 					AdditionalCopyInfo:              127,
-					CRC:                             4,
+					CRC:                             0x1234,
 					DataAlignmentIndicator:          true,
 					DSMTrickMode:                    dsmTrickModeSlow,
 					DTS:                             dtsClockReference,
