@@ -161,7 +161,7 @@ var packetAdaptationField = &PacketAdaptationField{
 	OPCR:                              pcr,
 	PCR:                               pcr,
 	RandomAccessIndicator:             true,
-	SpliceCountdown:                   2,
+	SpliceCountdown:                   -2,
 	TransportPrivateDataLength:        4,
 	TransportPrivateData:              []byte("test"),
 	StuffingLength:                    5,
@@ -181,7 +181,7 @@ func packetAdaptationFieldBytes(a PacketAdaptationField) []byte {
 	w.Write("1")                      // Adaptation field extension flag
 	w.Write(pcrBytes())               // PCR
 	w.Write(pcrBytes())               // OPCR
-	w.Write(uint8(2))                 // Splice countdown
+	w.Write(uint8(0xfe))              // Splice countdown (-2)
 	w.Write(uint8(4))                 // Transport private data length
 	w.Write([]byte("test"))           // Transport private data
 	w.Write(uint8(11))                // Adaptation extension length

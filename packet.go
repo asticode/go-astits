@@ -51,7 +51,7 @@ type PacketAdaptationField struct {
 	TransportPrivateDataLength        int
 	Length                            int
 	StuffingLength                    int  // Only used in writePacketAdaptationField to request stuffing
-	SpliceCountdown                   int  // Indicates how many TS packets from this one a splicing point occurs (Two's complement signed; may be negative)
+	SpliceCountdown                   int8 // Indicates how many TS packets from this one a splicing point occurs (Two's complement signed; may be negative)
 	IsOneByteStuffing                 bool // Only used for one byte stuffing - if true, adaptation field will be written as one uint8(0). Not part of TS format
 	RandomAccessIndicator             bool // Set when the stream may be decoded without errors from this point
 	DiscontinuityIndicator            bool // Set if current TS packet is in a discontinuity state with respect to either the continuity counter or the program clock reference
@@ -213,7 +213,7 @@ func parsePacketAdaptationField(i *astikit.BytesIterator) (a *PacketAdaptationFi
 				err = fmt.Errorf("astits: fetching next byte failed: %w", err)
 				return
 			}
-			a.SpliceCountdown = int(b)
+			a.SpliceCountdown = int8(b)
 		}
 
 		// Transport private data
