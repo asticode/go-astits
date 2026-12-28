@@ -916,3 +916,31 @@ func FuzzDescriptor(f *testing.F) {
 		}
 	})
 }
+
+func TestWriteDescriptorVBIDataMultipleLines(t *testing.T) {
+	d := &Descriptor{
+		Tag:    DescriptorTagVBIData,
+		Length: 7,
+		VBIData: &DescriptorVBIData{Services: []*DescriptorVBIDataService{
+			{
+				DataServiceID: VBIDataServiceIDEBUTeletext,
+				Descriptors: []*DescriptorVBIDataDescriptor{
+					{FieldParity: true, LineOffset: 7},
+					{FieldParity: false, LineOffset: 8},
+					{FieldParity: true, LineOffset: 9},
+				},
+			},
+			{DataServiceID: VBIDataServiceIDWSS},
+		}},
+	}
+
+	buf := &bytes.Buffer{}
+	w := astikit.NewBitsWriter(astikit.BitsWriterOptions{Writer: buf})
+	n, err := writeDescriptorsWithLength(w, []*Descriptor{d})
+	assert.NoError(t, err)
+	assert.Equal(t, buf.Len(), n)
+
+	ds, err := parseDescriptors(astikit.NewBytesIterator(buf.Bytes()))
+	assert.NoError(t, err)
+	assert.Equal(t, []*Descriptor{d}, ds)
+}
