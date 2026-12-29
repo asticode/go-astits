@@ -182,8 +182,7 @@ func (m *Muxer) SetPCRPID(pid uint16) {
 
 // WriteData writes MuxerData to TS stream
 // Currently only PES packets are supported
-// d.AdaptationField.StuffingLength is ignored, stuffing is computed from the space left in each packet.
-// Be aware that WriteData sets it to zero
+// Be aware that after successful call WriteData will set d.AdaptationField.StuffingLength value to zero
 func (m *Muxer) WriteData(d *MuxerData) (int, error) {
 	ctx, ok := m.esContexts[uint32(d.PID)]
 	if !ok {
@@ -205,10 +204,6 @@ func (m *Muxer) WriteData(d *MuxerData) (int, error) {
 
 	payloadStart := true
 	writeAf := d.AdaptationField != nil
-	if writeAf {
-		// A demuxed adaptation field still carries the stuffing length of its source packet
-		d.AdaptationField.StuffingLength = 0
-	}
 	payloadBytesWritten := 0
 	for payloadBytesWritten < len(d.PES.Data) {
 		pktLen := 1 + mpegTsPacketHeaderSize // sync byte + header
