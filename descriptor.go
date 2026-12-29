@@ -2747,18 +2747,20 @@ func calcDescriptorLength(d *Descriptor) uint8 {
 
 func writeDescriptor(w *astikit.BitsWriter, d *Descriptor) (int, error) {
 	b := astikit.NewBitsWriterBatch(w)
-	length := calcDescriptorLength(d)
+	if d.Length == 0 {
+		d.Length = calcDescriptorLength(d)
+	}
 
 	b.Write(d.Tag)
-	b.Write(length)
+	b.Write(d.Length)
 
 	if err := b.Err(); err != nil {
 		return 0, err
 	}
 
-	written := int(length) + 2
+	written := int(d.Length) + 2
 
-	if length == 0 {
+	if d.Length == 0 {
 		return written, nil
 	}
 
