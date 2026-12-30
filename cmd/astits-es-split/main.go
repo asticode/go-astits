@@ -199,7 +199,9 @@ func main() {
 
 		af := d.FirstPacket.AdaptationField
 
-		if af != nil && af.HasPCR {
+		if af != nil {
+			// StuffingLength still holds the source packet's padding, the muxer computes its own
+			af.StuffingLength = 0
 			af.HasPCR = false
 		}
 
