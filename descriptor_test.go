@@ -916,3 +916,15 @@ func FuzzDescriptor(f *testing.F) {
 		}
 	})
 }
+
+func TestWriteDescriptorWithoutLength(t *testing.T) {
+	buf := &bytes.Buffer{}
+	w := astikit.NewBitsWriter(astikit.BitsWriterOptions{Writer: buf})
+	n, err := writeDescriptor(w, &Descriptor{
+		Tag:              DescriptorTagStreamIdentifier,
+		StreamIdentifier: &DescriptorStreamIdentifier{ComponentTag: 7},
+	})
+	assert.NoError(t, err)
+	assert.Equal(t, []byte{DescriptorTagStreamIdentifier, 1, 7}, buf.Bytes())
+	assert.Equal(t, buf.Len(), n)
+}
