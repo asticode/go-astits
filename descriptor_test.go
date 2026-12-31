@@ -928,3 +928,37 @@ func TestWriteDescriptorWithoutLength(t *testing.T) {
 	assert.Equal(t, []byte{DescriptorTagStreamIdentifier, 1, 7}, buf.Bytes())
 	assert.Equal(t, buf.Len(), n)
 }
+
+func TestWriteDescriptorVBIDataMultipleLines(t *testing.T) {
+	vbi := &DescriptorVBIData{Services: []*DescriptorVBIDataService{
+		{
+			DataServiceID: VBIDataServiceIDEBUTeletext,
+			Descriptors: []*DescriptorVBIDataDescriptor{
+				{FieldParity: true, LineOffset: 7},
+				{LineOffset: 8},
+				{FieldParity: true, LineOffset: 9},
+			},
+		},
+		{DataServiceID: VBIDataServiceIDWSS},
+	}}
+	stream := &Descriptor{Tag: DescriptorTagStreamIdentifier, StreamIdentifier: &DescriptorStreamIdentifier{ComponentTag: 7}}
+	buf := &bytes.Buffer{}
+	w := astikit.NewBitsWriter(astikit.BitsWriterOptions{Writer: buf})
+	n, err := writeDescriptorsWithLength(w, []*Descriptor{{Tag: DescriptorTagVBIData, VBIData: vbi}, stream})
+	assert.NoError(t, err)
+	assert.Equal(t, []byte{
+		0xf0, 12, // length of both descriptors, including their headers
+		DescriptorTagVBIData, 7,
+		VBIDataServiceIDEBUTeletext, 3, 0xe7, 0xc8, 0xe9,
+		VBIDataServiceIDWSS, 0,
+		DescriptorTagStreamIdentifier, 1, 7,
+	}, buf.Bytes())
+	assert.Equal(t, buf.Len(), n)
+
+	descriptors, err := parseDescriptors(astikit.NewBytesIterator(buf.Bytes()))
+	assert.NoError(t, err)
+	assert.Equal(t, []*Descriptor{
+		{Tag: DescriptorTagVBIData, Length: 7, VBIData: vbi},
+		{Tag: DescriptorTagStreamIdentifier, Length: 1, StreamIdentifier: stream.StreamIdentifier},
+	}, descriptors)
+}

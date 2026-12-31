@@ -1213,6 +1213,15 @@ type DescriptorVBIDataService struct {
 	Descriptors   []*DescriptorVBIDataDescriptor
 }
 
+func (d DescriptorVBIDataService) hasLines() bool {
+	return d.DataServiceID == VBIDataServiceIDClosedCaptioning ||
+		d.DataServiceID == VBIDataServiceIDEBUTeletext ||
+		d.DataServiceID == VBIDataServiceIDInvertedTeletext ||
+		d.DataServiceID == VBIDataServiceIDMonochrome442Samples ||
+		d.DataServiceID == VBIDataServiceIDVPS ||
+		d.DataServiceID == VBIDataServiceIDWSS
+}
+
 // DescriptorVBIDataItem represents a vbi data descriptor item
 // Chapter: 6.2.47 | Link: https://www.etsi.org/deliver/etsi_en/300400_300499/300468/01.15.01_60/en_300468v011501p.pdf
 type DescriptorVBIDataDescriptor struct {
@@ -2482,7 +2491,16 @@ func calcDescriptorVBIDataLength(d *DescriptorVBIData) uint8 {
 	if d == nil {
 		return 0
 	}
-	return uint8(3 * len(d.Services))
+	var length uint8
+	for _, s := range d.Services {
+		length += 2 // data service ID and data service descriptor length
+		if s.hasLines() {
+			length += uint8(len(s.Descriptors))
+		} else {
+			length++ // reserved
+		}
+	}
+	return length
 }
 
 func writeDescriptorVBIData(w *astikit.BitsWriter, d *DescriptorVBIData) error {
@@ -2491,13 +2509,7 @@ func writeDescriptorVBIData(w *astikit.BitsWriter, d *DescriptorVBIData) error {
 	for _, item := range d.Services {
 		b.Write(item.DataServiceID)
 
-		if item.DataServiceID == VBIDataServiceIDClosedCaptioning ||
-			item.DataServiceID == VBIDataServiceIDEBUTeletext ||
-			item.DataServiceID == VBIDataServiceIDInvertedTeletext ||
-			item.DataServiceID == VBIDataServiceIDMonochrome442Samples ||
-			item.DataServiceID == VBIDataServiceIDVPS ||
-			item.DataServiceID == VBIDataServiceIDWSS {
-
+		if item.hasLines() {
 			b.Write(uint8(len(item.Descriptors))) // each descriptor is 1 byte
 			for _, desc := range item.Descriptors {
 				b.WriteN(uint8(0xff), 2)
