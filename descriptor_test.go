@@ -917,30 +917,48 @@ func FuzzDescriptor(f *testing.F) {
 	})
 }
 
-func TestWriteDescriptorVBIDataMultipleLines(t *testing.T) {
-	d := &Descriptor{
-		Tag:    DescriptorTagVBIData,
-		Length: 7,
-		VBIData: &DescriptorVBIData{Services: []*DescriptorVBIDataService{
-			{
-				DataServiceID: VBIDataServiceIDEBUTeletext,
-				Descriptors: []*DescriptorVBIDataDescriptor{
-					{FieldParity: true, LineOffset: 7},
-					{FieldParity: false, LineOffset: 8},
-					{FieldParity: true, LineOffset: 9},
-				},
-			},
-			{DataServiceID: VBIDataServiceIDWSS},
-		}},
-	}
-
+func TestWriteDescriptorWithoutLength(t *testing.T) {
 	buf := &bytes.Buffer{}
 	w := astikit.NewBitsWriter(astikit.BitsWriterOptions{Writer: buf})
-	n, err := writeDescriptorsWithLength(w, []*Descriptor{d})
+	n, err := writeDescriptor(w, &Descriptor{
+		Tag:              DescriptorTagStreamIdentifier,
+		StreamIdentifier: &DescriptorStreamIdentifier{ComponentTag: 7},
+	})
 	assert.NoError(t, err)
+	assert.Equal(t, []byte{DescriptorTagStreamIdentifier, 1, 7}, buf.Bytes())
+	assert.Equal(t, buf.Len(), n)
+}
+
+func TestWriteDescriptorVBIDataMultipleLines(t *testing.T) {
+	vbi := &DescriptorVBIData{Services: []*DescriptorVBIDataService{
+		{
+			DataServiceID: VBIDataServiceIDEBUTeletext,
+			Descriptors: []*DescriptorVBIDataDescriptor{
+				{FieldParity: true, LineOffset: 7},
+				{LineOffset: 8},
+				{FieldParity: true, LineOffset: 9},
+			},
+		},
+		{DataServiceID: VBIDataServiceIDWSS},
+	}}
+	stream := &Descriptor{Tag: DescriptorTagStreamIdentifier, StreamIdentifier: &DescriptorStreamIdentifier{ComponentTag: 7}}
+	buf := &bytes.Buffer{}
+	w := astikit.NewBitsWriter(astikit.BitsWriterOptions{Writer: buf})
+	n, err := writeDescriptorsWithLength(w, []*Descriptor{{Tag: DescriptorTagVBIData, VBIData: vbi}, stream})
+	assert.NoError(t, err)
+	assert.Equal(t, []byte{
+		0xf0, 12, // length of both descriptors, including their headers
+		DescriptorTagVBIData, 7,
+		VBIDataServiceIDEBUTeletext, 3, 0xe7, 0xc8, 0xe9,
+		VBIDataServiceIDWSS, 0,
+		DescriptorTagStreamIdentifier, 1, 7,
+	}, buf.Bytes())
 	assert.Equal(t, buf.Len(), n)
 
-	ds, err := parseDescriptors(astikit.NewBytesIterator(buf.Bytes()))
+	descriptors, err := parseDescriptors(astikit.NewBytesIterator(buf.Bytes()))
 	assert.NoError(t, err)
-	assert.Equal(t, []*Descriptor{d}, ds)
+	assert.Equal(t, []*Descriptor{
+		{Tag: DescriptorTagVBIData, Length: 7, VBIData: vbi},
+		{Tag: DescriptorTagStreamIdentifier, Length: 1, StreamIdentifier: stream.StreamIdentifier},
+	}, descriptors)
 }

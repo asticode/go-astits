@@ -1213,6 +1213,15 @@ type DescriptorVBIDataService struct {
 	Descriptors   []*DescriptorVBIDataDescriptor
 }
 
+func (d DescriptorVBIDataService) hasLines() bool {
+	return d.DataServiceID == VBIDataServiceIDClosedCaptioning ||
+		d.DataServiceID == VBIDataServiceIDEBUTeletext ||
+		d.DataServiceID == VBIDataServiceIDInvertedTeletext ||
+		d.DataServiceID == VBIDataServiceIDMonochrome442Samples ||
+		d.DataServiceID == VBIDataServiceIDVPS ||
+		d.DataServiceID == VBIDataServiceIDWSS
+}
+
 // DescriptorVBIDataItem represents a vbi data descriptor item
 // Chapter: 6.2.47 | Link: https://www.etsi.org/deliver/etsi_en/300400_300499/300468/01.15.01_60/en_300468v011501p.pdf
 type DescriptorVBIDataDescriptor struct {
@@ -2478,30 +2487,20 @@ func writeDescriptorTeletext(w *astikit.BitsWriter, d *DescriptorTeletext) error
 	return b.Err()
 }
 
-// vbiDataServiceHasLines reports whether a VBI data service carries one byte per VBI line
-func vbiDataServiceHasLines(id uint8) bool {
-	return id == VBIDataServiceIDClosedCaptioning ||
-		id == VBIDataServiceIDEBUTeletext ||
-		id == VBIDataServiceIDInvertedTeletext ||
-		id == VBIDataServiceIDMonochrome442Samples ||
-		id == VBIDataServiceIDVPS ||
-		id == VBIDataServiceIDWSS
-}
-
 func calcDescriptorVBIDataLength(d *DescriptorVBIData) uint8 {
 	if d == nil {
 		return 0
 	}
-	ret := 0
-	for _, item := range d.Services {
-		ret += 2 // data service ID and data service descriptor length
-		if vbiDataServiceHasLines(item.DataServiceID) {
-			ret += len(item.Descriptors)
+	var length uint8
+	for _, s := range d.Services {
+		length += 2 // data service ID and data service descriptor length
+		if s.hasLines() {
+			length += uint8(len(s.Descriptors))
 		} else {
-			ret++ // reserved
+			length++ // reserved
 		}
 	}
-	return uint8(ret)
+	return length
 }
 
 func writeDescriptorVBIData(w *astikit.BitsWriter, d *DescriptorVBIData) error {
@@ -2510,7 +2509,7 @@ func writeDescriptorVBIData(w *astikit.BitsWriter, d *DescriptorVBIData) error {
 	for _, item := range d.Services {
 		b.Write(item.DataServiceID)
 
-		if vbiDataServiceHasLines(item.DataServiceID) {
+		if item.hasLines() {
 			b.Write(uint8(len(item.Descriptors))) // each descriptor is 1 byte
 			for _, desc := range item.Descriptors {
 				b.WriteN(uint8(0xff), 2)
@@ -2760,16 +2759,18 @@ func calcDescriptorLength(d *Descriptor) uint8 {
 
 func writeDescriptor(w *astikit.BitsWriter, d *Descriptor) (int, error) {
 	b := astikit.NewBitsWriterBatch(w)
-	length := calcDescriptorLength(d)
+	if d.Length == 0 {
+		d.Length = calcDescriptorLength(d)
+	}
 
 	b.Write(d.Tag)
-	b.Write(length)
+	b.Write(d.Length)
 
 	if err := b.Err(); err != nil {
 		return 0, err
 	}
 
-	written := int(length) + 2
+	written := int(d.Length) + 2
 
 	if d.Length == 0 {
 		return written, nil
